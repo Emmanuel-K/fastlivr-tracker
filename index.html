@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FastLivr — Suivi Financier</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script async src="https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.min.js" onload="onSbLoaded()" onerror="onSbErr()"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--p:#7C3AED;--pd:#5B21B6;--pxl:#EDE9FE;--dk:#2D2D3A;--bg:#F5F3FF;--su:#fff;--c2:#FAF8FF;--bo:#DDD6FE;--tx:#1E1B2E;--mu:#7C7C9A;--ok:#059669;--wn:#D97706;--er:#DC2626;--r:10px}
+body{font-family:Arial,sans-serif;background:var(--bg);color:var(--tx);min-height:100vh}
+#app{max-width:1100px;margin:0 auto;padding:16px}
+h1{font-size:18px;font-weight:bold;color:var(--dk);margin-bottom:16px;display:flex;align-items:center;gap:10px}
+h1 small{font-size:12px;font-weight:normal;color:var(--mu)}
+.tabs-row{display:flex;align-items:flex-end;justify-content:space-between;border-bottom:1.5px solid var(--bo);margin-bottom:12px;gap:8px;flex-wrap:wrap}
+.tabs{display:flex;gap:0}
+.tab{padding:8px 14px;border:none;background:none;color:var(--mu);cursor:pointer;border-bottom:2.5px solid transparent;margin-bottom:-1.5px;font-size:13px;font-family:Arial,sans-serif;white-space:nowrap}
+.tab.active{color:var(--dk);border-bottom-color:var(--p);font-weight:bold}
+.tab:hover:not(.active){background:var(--pxl);color:var(--dk)}
+.syncbar{display:flex;align-items:center;gap:8px;padding:6px 0 10px;font-size:12px;color:var(--mu);flex-wrap:wrap}
+.sdb{width:8px;height:8px;border-radius:50%;background:#9ca3af;flex-shrink:0}
+.sdb.on{background:var(--ok)}.sdb.err{background:var(--er)}
+.kgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.kc{background:var(--su);border-radius:var(--r);padding:14px;border-top:3px solid var(--p);box-shadow:0 1px 6px rgba(0,0,0,.06)}
+.kc.ok{border-top-color:var(--ok)}.kc.wn{border-top-color:var(--wn)}.kc.p2{border-top-color:#8B5CF6}
+.klbl{font-size:10px;text-transform:uppercase;color:var(--mu);margin-bottom:5px;font-weight:bold}
+.kval{font-size:20px;font-weight:bold;color:var(--dk)}
+.ksub{font-size:11px;color:var(--mu);margin-top:3px}
+.kval.ok{color:var(--ok)}.kval.bad{color:var(--er)}.kval.wn{color:var(--wn)}
+.alrt{padding:9px 13px;border-radius:8px;font-size:12px;margin-bottom:10px;line-height:1.5}
+.alrt.ok{background:#EAF3DE;color:#3B6D11;border:1px solid #C0DD97}
+.alrt.wn{background:#FAEEDA;color:#BA7517;border:1px solid #FAC775}
+.leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mu);margin-bottom:8px}
+.ldot{width:10px;height:10px;border-radius:2px;display:inline-block;vertical-align:middle;margin-right:3px}
+.chw{position:relative;width:100%;margin-bottom:16px}
+.stit{font-size:10px;font-weight:bold;color:var(--mu);text-transform:uppercase;letter-spacing:.5px;margin:14px 0 8px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{text-align:left;padding:7px 9px;font-size:10px;color:var(--mu);border-bottom:1.5px solid var(--bo);font-weight:bold;background:var(--c2)}
+td{padding:5px 9px;border-bottom:1px solid var(--bo);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:var(--pxl)}
+td input[type=number]{width:78px;padding:3px 6px;font-size:12px;border-radius:5px;text-align:right;border:1px solid var(--bo);background:var(--su);color:var(--tx);font-family:Arial,sans-serif}
+td input:focus{outline:none;border-color:var(--p)}
+.tfoot td{font-weight:bold;background:var(--pxl);border-top:1.5px solid var(--p)}
+.bbg{background:var(--bo);border-radius:4px;height:6px;overflow:hidden;width:76px}
+.bfg{height:100%;border-radius:4px}
+.scc{border:1px solid var(--bo);border-radius:var(--r);margin-bottom:10px;overflow:hidden;background:var(--su)}
+.sch{display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--c2)}
+.scn{border:none;background:transparent;font-size:13px;font-weight:bold;color:var(--dk);font-family:Arial,sans-serif;flex:1;outline:none}
+.scn:focus{border-bottom:1px solid var(--p)}
+.scb{padding:14px}
+.fg3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:12px}
+.fg2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.fi{display:flex;flex-direction:column;gap:4px}
+.fi label{font-size:10px;font-weight:bold;color:var(--mu);text-transform:uppercase}
+.fi input{padding:7px 8px;border:1px solid var(--bo);border-radius:7px;font-size:13px;background:var(--bg);color:var(--tx);font-family:Arial,sans-serif;outline:none}
+.fi input:focus{border-color:var(--p);background:var(--su)}
+.ctbl td input{border:none;background:transparent;font-size:12px;color:var(--tx);font-family:Arial,sans-serif;outline:none;width:100%}
+.ctbl td input.nr{text-align:right;width:90px}
+.ctbl td input:focus{border-bottom:1px solid var(--p)}
+.btn{display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border:1px solid var(--bo);border-radius:7px;background:var(--su);color:var(--dk);font-size:12px;cursor:pointer;font-family:Arial,sans-serif;font-weight:bold}
+.btn:hover{background:var(--pxl)}
+.btn.pr{background:var(--p);color:#fff;border-color:var(--p)}.btn.pr:hover{background:var(--pd)}
+.btn.ok{background:var(--ok);color:#fff;border-color:var(--ok)}.btn.ok:hover{opacity:.88}
+.btn.er{color:var(--er);border-color:var(--er)}.btn.er:hover{background:#FEE2E2}
+.ba{display:inline-flex;align-items:center;gap:4px;padding:4px 9px;border:1px dashed var(--bo);border-radius:7px;background:transparent;color:var(--mu);font-size:11px;cursor:pointer;font-family:Arial,sans-serif}
+.ba:hover{background:var(--pxl);color:var(--dk);border-style:solid}
+.bd{border:none;background:none;cursor:pointer;color:var(--mu);font-size:15px;padding:1px 5px;border-radius:4px;line-height:1}
+.bd:hover{color:var(--er);background:#FEE2E2}
+.tag{display:inline-flex;align-items:center;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:bold;white-space:nowrap}
+.tok{background:#D1FAE5;color:#065F46}.tbad{background:#FEE2E2;color:#991B1B}
+.twn{background:#FEF3C7;color:#92400E}.tinf{background:#DBEAFE;color:#1E40AF}
+.cmptbl th.rc{text-align:right}
+.cmptbl td.rc{text-align:right;font-weight:bold}
+.cmptbl tr.sr td{font-size:10px;font-weight:bold;color:var(--mu);background:var(--c2);padding:4px 10px;text-transform:uppercase;letter-spacing:.5px}
+.pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+.pcard{background:var(--su);border-radius:var(--r);padding:14px;border:1px solid var(--bo)}
+.plbl{font-size:10px;color:var(--mu);font-weight:bold;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px}
+.pinp{font-size:22px;font-weight:bold;border:none;background:transparent;color:var(--dk);font-family:Arial,sans-serif;width:100%;outline:none}
+.pinp:focus{border-bottom:1px solid var(--p)}
+.psub{font-size:11px;color:var(--mu);margin-top:4px}
+.srow{display:flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid var(--bo);border-radius:8px;margin-bottom:6px;cursor:pointer;background:var(--su)}
+.srow:hover{background:var(--pxl)}
+.srow.active{background:var(--pxl);border-color:var(--p)}
+.infob{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:var(--c2);border-radius:8px;padding:10px;margin-bottom:10px;font-size:12px}
+.infob .iv{font-weight:bold;margin-bottom:1px}.infob .il{color:var(--mu);font-size:11px}
+.sqlbox{background:#1e1e2e;border-radius:7px;padding:10px 13px;font-size:11px;color:#a9b1d6;font-family:monospace;margin:8px 0;white-space:pre;overflow-x:auto;line-height:1.5}
+.sbfield{width:100%;padding:8px 10px;border:1px solid var(--bo);border-radius:7px;font-size:12px;background:var(--su);color:var(--dk);font-family:Arial,sans-serif;outline:none;margin-bottom:8px}
+.sbfield:focus{border-color:var(--p)}
+.panel{background:var(--su);border:1px solid var(--bo);border-radius:var(--r);overflow:hidden;margin-bottom:16px}
+.pnh{padding:11px 14px;background:var(--c2);border-bottom:1px solid var(--bo);display:flex;align-items:center;justify-content:space-between}
+.pnh h3{font-size:13px;font-weight:bold;color:var(--dk)}
+.pnb{padding:14px}
+@media(max-width:600px){.fg3,.fg2,.pgrid,.kgrid{grid-template-columns:1fr 1fr}.fg3{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>FastLivr <small>— Suivi Financier</small></h1>
+  <div class="tabs-row">
+    <div class="tabs" id="tabs">
+      <button class="tab active" onclick="setTab('y1')">Année 1</button>
+      <button class="tab" onclick="setTab('y2')">Année 2</button>
+      <button class="tab" onclick="setTab('y3')">Année 3</button>
+      <button class="tab" onclick="setTab('sc')">Scénarios</button>
+      <button class="tab" onclick="setTab('pm')">Paramètres</button>
+    </div>
+    <button class="btn ok" onclick="exportXL()" style="margin-bottom:4px">📊 Export Excel</button>
+  </div>
+  <div class="syncbar">
+    <div class="sdb" id="sdb"></div>
+    <span id="sbmsg">Mode local — configurez Supabase dans Paramètres pour synchroniser</span>
+    <button class="btn" style="padding:3px 9px;font-size:11px" onclick="sbSync()">🔄 Sync</button>
+  </div>
+  <div id="cnt"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+<script>
+const SK='fl_v4';
+let AC={},NID=200;
+const nid=()=>++NID;
+
+// SUPABASE
+let _sbR=false,_sbDb=null,_sbOn=false;
+function onSbLoaded(){_sbR=true;let u='',k='';try{u=localStorage.getItem('fl_tr_url')||'';k=localStorage.getItem('fl_tr_key')||'';}catch(e){}if(u&&k)doConnect(u,k);}
+function onSbErr(){const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js';s.onload=()=>{_sbR=true;onSbLoaded();};document.head.appendChild(s);}
+function doConnect(url,key){
+  if(!_sbR||!window.supabase){updSbUI('Librairie non disponible','err');return;}
+  try{
+    _sbDb=window.supabase.createClient(url,key);
+    _sbDb.from('fl_tracker').select('data').eq('id','main').maybeSingle().then(r=>{
+      if(r.error){_sbOn=false;_sbDb=null;updSbUI('Erreur: '+r.error.message,'err');return;}
+      _sbOn=true;try{localStorage.setItem('fl_tr_url',url);localStorage.setItem('fl_tr_key',key);}catch(e){}
+      updSbUI('Connecté à Supabase — synchronisé','on');
+      if(r.data&&r.data.data){S=Object.assign(ds(),r.data.data);localSave();render();}else{pushSb();}
+    });
+  }catch(e){_sbOn=false;updSbUI('Erreur: '+e.message,'err');}
+}
+function disconnectSb(){_sbDb=null;_sbOn=false;try{localStorage.removeItem('fl_tr_url');localStorage.removeItem('fl_tr_key');}catch(e){}updSbUI('Déconnecté — mode local','');render();}
+function sbSync(){
+  if(!_sbOn||!_sbDb){toast('Non connecté à Supabase');return;}
+  _sbDb.from('fl_tracker').select('data').eq('id','main').maybeSingle().then(r=>{
+    if(r.error){toast('Erreur: '+r.error.message);return;}
+    if(r.data&&r.data.data){S=Object.assign(ds(),r.data.data);localSave();render();toast('Synchronisé depuis Supabase ✓');}
+    else{pushSb();toast('Données envoyées vers Supabase ✓');}
+  });
+}
+function pushSb(){if(!_sbOn||!_sbDb)return;_sbDb.from('fl_tracker').upsert({id:'main',data:S,updated_at:new Date().toISOString()}).then(r=>{if(r.error)console.warn('Supabase:',r.error.message);});}
+function updSbUI(msg,state){const d=document.getElementById('sdb'),m=document.getElementById('sbmsg');if(d)d.className='sdb'+(state?' '+state:'');if(m)m.textContent=msg;}
+
+// STATE
+function ds(){return{realData:new Array(36).fill(0),obj:{y1:300,y2:1500,y3:5000},tab:'y1',asc:0,
+  scenarios:[{id:1,name:'Scénario de base',pickup:1000,exped:1500,comm:5,
+    vc:[{id:1,n:'Agent pickup / livreur',v:500},{id:2,n:'Carburant moto',v:300},{id:3,n:'Amortissement moto',v:74},{id:4,n:'Étiquette + emballage',v:100},{id:5,n:'Frais plateforme / notifs',v:61}],
+    fc:[{id:1,n:'Salaire livreur moto',v:100000},{id:2,n:'Opérateur logistique',v:150000},{id:3,n:'Coworking / bureaux',v:150000},{id:4,n:'Communication & marketing',v:250000},{id:5,n:'Divers (télécom, frais)',v:80000}]
+  }]
+};}
+let S=(()=>{try{return JSON.parse(localStorage.getItem(SK))||ds();}catch(e){return ds();}})();
+const localSave=()=>{try{localStorage.setItem(SK,JSON.stringify(S));}catch(e){}};
+const save=()=>{localSave();pushSb();};
+
+// HELPERS
+const fmt=n=>(!isFinite(n)||isNaN(n))?'—':Math.round(n).toLocaleString('fr-FR');
+const fmts=n=>(!isFinite(n)||isNaN(n))?'—':(n>=0?'+':'')+fmt(n);
+const MN=['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Aoû','Sep','Oct','Nov','Déc'];
+const mlab=i=>{const t=1+i;return MN[t%12]+"'"+(2026+Math.floor(t/12)).toString().slice(2);};
+const YR={y1:[0,11],y2:[12,23],y3:[24,35]};
+const YLBL={y1:'Année 1',y2:'Année 2',y3:'Année 3'};
+const SCOL=['#7C3AED','#059669','#D97706','#D4537E','#3B82F6','#DC2626'];
+function csc(sc){const comm=sc.exped*(sc.comm/100),cap=sc.pickup+comm,tv=sc.vc.reduce((s,c)=>s+Number(c.v),0),mv=cap-tv,fm=sc.fc.reduce((s,c)=>s+Number(c.v),0),se=mv>0?Math.ceil(fm/mv):Infinity;return{comm,cap,tv,mv,fm,se,tc:sc.pickup+sc.exped+comm};}
+function cyr(sc,yk,real){const c=csc(sc);const[s,e]=YR[yk];let tot=0;for(let i=s;i<=e;i++)tot+=real?(S.realData[i]||0):S.obj[yk];const mo=e-s+1,ca=tot*c.cap,vc=tot*c.tv,fx=mo*c.fm;return{tot,ca,vc,fx,res:ca-vc-fx,mo};}
+const gsc=()=>S.scenarios[S.asc]||S.scenarios[0];
+function toast(msg){const d=document.createElement('div');d.style.cssText='position:fixed;bottom:20px;right:20px;background:#2D2D3A;color:#fff;padding:10px 16px;border-radius:8px;font-size:13px;z-index:9999;box-shadow:0 4px 16px rgba(0,0,0,.25)';d.textContent=msg;document.body.appendChild(d);setTimeout(()=>d.remove(),2800);}
+
+// EXPORT EXCEL
+function exportXL(){
+  if(typeof XLSX==='undefined'){toast('Librairie Excel en cours de chargement, réessayez');return;}
+  const sc=gsc(),c=csc(sc),wb=XLSX.utils.book_new();
+  // Sheet 1: Récap annuel
+  const r1=[['FASTLIVR — Récapitulatif financier'],['Scénario actif : '+sc.name,'','','','Date export : '+new Date().toLocaleDateString('fr-FR')],[],
+    ['Année','Obj. colis total','Colis réels','% Objectif','CA FastLivr (FCFA)','Coûts variables','Charges fixes','Résultat net','Marge/colis']];
+  ['y1','y2','y3'].forEach((yk,i)=>{const[s,e]=YR[yk];let tr=0;for(let j=s;j<=e;j++)tr+=S.realData[j]||0;const to=S.obj[yk]*12,ca=tr*c.cap,vc=tr*c.tv,fx=12*c.fm;r1.push(['Année '+(i+1),to,tr,to>0?Math.round(tr/to*100)+'%':'—',Math.round(ca),Math.round(vc),Math.round(fx),Math.round(ca-vc-fx),Math.round(c.mv)]);});
+  r1.push([],[' MÉTRIQUES CLÉS'],['Prix client total/colis',Math.round(c.tc),'','CA FastLivr/colis',Math.round(c.cap),'','Marge brute/colis',Math.round(c.mv)],['Charges fixes/mois',Math.round(c.fm),'','Seuil BE (colis/mois)',isFinite(c.se)?Math.round(c.se):'N/A']);
+  const ws1=XLSX.utils.aoa_to_sheet(r1);ws1['!cols']=[{wch:14},{wch:16},{wch:12},{wch:14},{wch:20},{wch:18},{wch:18},{wch:18},{wch:14}];
+  XLSX.utils.book_append_sheet(wb,ws1,'Récapitulatif annuel');
+  // Sheets per year
+  ['y1','y2','y3'].forEach((yk,yi)=>{
+    const[s,e]=YR[yk];let tr=0,tca=0,tres=0;
+    const rows=[['Mois','Objectif','Colis réels','% Objectif','CA FastLivr (FCFA)','Coûts variables','Charges fixes','Résultat mensuel']];
+    for(let i=s;i<=e;i++){const r=S.realData[i]||0,obj=S.obj[yk],ca=r*c.cap,vc=r*c.tv,res=ca-vc-c.fm;tr+=r;tca+=r>0?ca:0;tres+=r>0?res:0;rows.push([mlab(i),obj,r||'',r>0?Math.round(r/obj*100)+'%':'—',r>0?Math.round(ca):'',r>0?Math.round(vc):'',Math.round(c.fm),r>0?Math.round(res):'']);}
+    const to=S.obj[yk]*12;rows.push(['TOTAL',to,tr,to>0?Math.round(tr/to*100)+'%':'—',Math.round(tca),'',12*Math.round(c.fm),Math.round(tres)]);
+    const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=[{wch:10},{wch:10},{wch:12},{wch:12},{wch:20},{wch:18},{wch:18},{wch:20}];
+    XLSX.utils.book_append_sheet(wb,ws,YLBL[yk]);
+  });
+  // Scenarios sheet
+  const r5=[['COMPARAISON DES SCÉNARIOS'],[],['Indicateur',...S.scenarios.map(s=>s.name)]];
+  const mets=[['Prix total client/colis',sc=>Math.round(csc(sc).tc)],['CA FastLivr/colis',sc=>Math.round(csc(sc).cap)],['Coût variable/colis',sc=>Math.round(csc(sc).tv)],['Marge brute/colis',sc=>Math.round(csc(sc).mv)],['Charges fixes/mois',sc=>Math.round(csc(sc).fm)],['Seuil BE (colis/mois)',sc=>{const s=csc(sc).se;return isFinite(s)?Math.round(s):'N/A'}],['--- PROJECTIONS ---'],['An 1 projeté',sc=>Math.round(cyr(sc,'y1',false).res)],['An 2 projeté',sc=>Math.round(cyr(sc,'y2',false).res)],['An 3 projeté',sc=>Math.round(cyr(sc,'y3',false).res)],['--- RÉELS ---'],['An 1 réel',sc=>{const y=cyr(sc,'y1',true);return y.tot>0?Math.round(y.res):'—'}],['An 2 réel',sc=>{const y=cyr(sc,'y2',true);return y.tot>0?Math.round(y.res):'—'}],['An 3 réel',sc=>{const y=cyr(sc,'y3',true);return y.tot>0?Math.round(y.res):'—'}]];
+  mets.forEach(m=>{if(m.length===1)r5.push([m[0],...S.scenarios.map(()=>'')]);else r5.push([m[0],...S.scenarios.map(m[1])]);});
+  r5.push([],[' COÛTS VARIABLES (scénario base)','FCFA/colis']);S.scenarios[0].vc.forEach(v=>r5.push([v.n,v.v]));
+  r5.push([],[' CHARGES FIXES (scénario base)','FCFA/mois']);S.scenarios[0].fc.forEach(f=>r5.push([f.n,f.v]));
+  const ws5=XLSX.utils.aoa_to_sheet(r5);ws5['!cols']=[{wch:30},...S.scenarios.map(()=>({wch:22}))];
+  XLSX.utils.book_append_sheet(wb,ws5,'Scénarios');
+  XLSX.writeFile(wb,'FastLivr_Suivi_'+new Date().toISOString().slice(0,10)+'.xlsx');
+  toast('Export Excel généré ✓');
+}
+
+// NAV
+function setTab(t){S.tab=t;document.querySelectorAll('.tab').forEach((b,i)=>b.classList.toggle('active',['y1','y2','y3','sc','pm'][i]===t));render();}
+function render(){
+  const sy=window.scrollY;
+  Object.values(AC).forEach(c=>{try{c.destroy();}catch(e){}});AC={};
+  document.getElementById('cnt').innerHTML=S.tab==='y1'||S.tab==='y2'||S.tab==='y3'?rYear(S.tab):S.tab==='sc'?rSc():rPm();
+  setTimeout(()=>{mkCharts();window.scrollTo(0,sy);},0);
+}
+
+function rYear(yk){
+  const sc=gsc(),c=csc(sc);const[s,e]=YR[yk];let tr=0,to=0;
+  for(let i=s;i<=e;i++){tr+=S.realData[i]||0;to+=S.obj[yk];}
+  const ca=tr*c.cap,fx=12*c.fm,vc=tr*c.tv,res=ca-vc-fx,pct=to>0?Math.min(Math.round(tr/to*100),999):0;
+  const cl=v=>v>=100?'ok':v>=60?'wn':'bad';
+  let rows='',tca=0,tres=0;
+  for(let i=s;i<=e;i++){
+    const r=S.realData[i]||0,obj=S.obj[yk],p=r>0?Math.min(Math.round(r/obj*100),100):0,rca=r*c.cap,rres=rca-r*c.tv-c.fm;
+    tca+=r>0?rca:0;tres+=r>0?rres:0;
+    rows+=`<tr><td style="color:var(--mu);font-size:11px">${mlab(i)}</td><td>${fmt(obj)}</td><td><input type="number" min="0" value="${r||''}" placeholder="0" onchange="setReal(${i},this.value)"></td><td><div style="font-size:10px;color:var(--mu);margin-bottom:2px">${r>0?p+'%':'—'}</div><div class="bbg"><div class="bfg" style="width:${r>0?p:0}%;background:${r>=obj?'#059669':'#DC2626'}"></div></div></td><td>${r>0?fmt(rca)+' F':'—'}</td><td style="color:${r>0?(rres>=0?'#059669':'#DC2626'):'var(--mu)'}">${r>0?(rres>=0?'+':'')+fmt(rres)+' F':'—'}</td></tr>`;
+  }
+  const alrt=tr>0?(res>=0?`<div class="alrt ok">Résultat positif : <b>+${fmt(res)} FCFA</b> sur ${fmt(tr)} colis traités.</div>`:`<div class="alrt wn">Résultat estimé : <b>${fmt(res)} FCFA</b>. Seuil de rentabilité : <b>${fmt(c.se)} colis/mois</b>.</div>`):'';
+  return`<div class="kgrid">
+    <div class="kc"><div class="klbl">Colis traités</div><div class="kval">${fmt(tr)}</div><div class="ksub">sur ${fmt(to)} objectif</div></div>
+    <div class="kc"><div class="klbl">Objectif atteint</div><div class="kval ${cl(pct)}">${pct}%</div><div class="ksub">${to-tr>0?fmt(to-tr)+' manquants':'Objectif atteint !'}</div></div>
+    <div class="kc ok"><div class="klbl">CA FastLivr</div><div class="kval">${fmt(ca)} F</div><div class="ksub">≈ ${fmt(ca/655)} €</div></div>
+    <div class="kc"><div class="klbl">Résultat estimé</div><div class="kval ${tr>0?(res>=0?'ok':'bad'):''}">${tr>0?(res>=0?'+':'')+fmt(res)+' F':'—'}</div><div class="ksub">après charges fixes</div></div>
+    <div class="kc wn"><div class="klbl">Marge/colis</div><div class="kval ${c.mv>=0?'ok':'bad'}">${fmts(c.mv)} F</div><div class="ksub">brute variable</div></div>
+    <div class="kc p2"><div class="klbl">Seuil BE</div><div class="kval">${isFinite(c.se)?fmt(c.se):'N/A'}</div><div class="ksub">colis/mois</div></div>
+  </div>
+  ${alrt}
+  <div class="leg"><span><span class="ldot" style="background:#BFDBFE"></span>Objectif</span><span><span class="ldot" style="background:#059669"></span>Atteint</span><span><span class="ldot" style="background:#DC2626"></span>Sous objectif</span></div>
+  <div class="chw" style="height:190px"><canvas id="chyr"></canvas></div>
+  <div class="stit">Saisie mensuelle — ${YLBL[yk]}</div>
+  <table><thead><tr><th>Mois</th><th>Objectif</th><th>Réel</th><th>Progression</th><th>CA FastLivr</th><th>Résultat</th></tr></thead>
+  <tbody>${rows}</tbody>
+  <tfoot><tr class="tfoot"><td><b>Total</b></td><td>${fmt(to)}</td><td>${fmt(tr)}</td><td>${pct}%</td><td>${tr>0?fmt(tca)+' F':'—'}</td><td style="color:${tr>0?(tres>=0?'#059669':'#DC2626'):'var(--mu)'}">${tr>0?(tres>=0?'+':'')+fmt(tres)+' F':'—'}</td></tr></tfoot></table>
+  <div style="font-size:11px;color:var(--mu);margin-top:8px">Scénario actif : <b>${sc.name}</b> — Prix client : ${fmt(c.tc)} FCFA/colis</div>`;
+}
+
+function rSc(){
+  const yks=['y1','y2','y3'];
+  const sh=S.scenarios.map((sc,i)=>`<th class="rc" style="${i===S.asc?'color:var(--dk)':''}">${sc.name}${i===S.asc?' <span class="tag tinf">actif</span>':''}</th>`).join('');
+  const mets=[{l:'Prix total client/colis',f:c=>fmt(c.tc)+' F'},{l:'CA FastLivr/colis',f:c=>fmt(c.cap)+' F'},{l:'Coût variable/colis',f:c=>fmt(c.tv)+' F'},{l:'Marge brute/colis',f:(c,sc)=>`<span style="color:${c.mv>=0?'#059669':'#DC2626'}">${fmts(c.mv)} F</span>`},{l:'Charges fixes/mois',f:c=>fmt(c.fm)+' F'},{l:'Seuil BE (colis/mois)',f:c=>isFinite(c.se)?`<b>${fmt(c.se)}</b>`:'<span style="color:#DC2626">N/A</span>'},
+    {sec:'Projections (objectifs)'},...yks.map(yk=>({l:YLBL[yk]+' projeté',f:(c,sc)=>{const y=cyr(sc,yk,false);return`<span style="color:${y.res>=0?'#059669':'#DC2626'}">${fmts(y.res)} F</span>`}})),
+    {sec:'Résultats réels'},...yks.map(yk=>({l:YLBL[yk]+' réel',f:(c,sc)=>{const y=cyr(sc,yk,true);return y.tot>0?`<span style="color:${y.res>=0?'#059669':'#DC2626'}">${fmts(y.res)} F</span>`:'<span style="color:var(--mu)">—</span>'}}))
+  ];
+  const tr=mets.map(m=>{if(m.sec)return`<tr class="sr"><td colspan="${S.scenarios.length+1}">${m.sec}</td></tr>`;return`<tr><td>${m.l}</td>${S.scenarios.map(sc=>`<td class="rc">${m.f(csc(sc),sc)}</td>`).join('')}</tr>`;}).join('');
+  return`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+    <div class="stit" style="margin:0">Comparaison des scénarios</div>
+    <button class="btn pr" onclick="addSc()">+ Nouveau scénario</button>
+  </div>
+  <div style="overflow-x:auto;margin-bottom:16px"><table class="cmptbl"><thead><tr><th>Indicateur</th>${sh}</tr></thead><tbody>${tr}</tbody></table></div>
+  <div class="leg">${S.scenarios.map((sc,i)=>`<span><span class="ldot" style="background:${SCOL[i%SCOL.length]}"></span>${sc.name}</span>`).join('')}</div>
+  <div class="chw" style="height:200px"><canvas id="chsc"></canvas></div>
+  <div class="stit">Modifier les scénarios</div>
+  ${S.scenarios.map((sc,i)=>rScCard(sc,i)).join('')}`;
+}
+
+function rScCard(sc,idx){
+  const c=csc(sc),isA=idx===S.asc;
+  const vr=sc.vc.map(vc=>`<tr><td><input value="${vc.n}" onchange="updVC(${sc.id},${vc.id},'n',this.value)"></td><td><input class="nr" type="number" value="${vc.v}" onchange="updVC(${sc.id},${vc.id},'v',this.value)"></td><td><button class="bd" onclick="delVC(${sc.id},${vc.id})">×</button></td></tr>`).join('');
+  const fr=sc.fc.map(fc=>`<tr><td><input value="${fc.n}" onchange="updFC(${sc.id},${fc.id},'n',this.value)"></td><td><input class="nr" type="number" value="${fc.v}" onchange="updFC(${sc.id},${fc.id},'v',this.value)"></td><td><button class="bd" onclick="delFC(${sc.id},${fc.id})">×</button></td></tr>`).join('');
+  return`<div class="scc"><div class="sch">
+    <div style="width:11px;height:11px;border-radius:3px;background:${SCOL[idx%SCOL.length]};flex-shrink:0"></div>
+    <input class="scn" value="${sc.name}" onchange="updScNm(${sc.id},this.value)">
+    ${isA?'<span class="tag tinf">Actif</span>':`<button class="btn" onclick="setAsc(${idx})">Définir actif</button>`}
+    ${S.scenarios.length>1?`<button class="btn er" onclick="delSc(${sc.id})">Supprimer</button>`:''}
+  </div><div class="scb">
+    <div class="stit" style="margin-top:0">Ce que paie le client</div>
+    <div class="fg3">
+      <div class="fi"><label>Frais de pickup client (FCFA)</label><input type="number" value="${sc.pickup}" onchange="updSc(${sc.id},'pickup',this.value)"></div>
+      <div class="fi"><label>Frais expédition compagnie (FCFA)</label><input type="number" value="${sc.exped}" onchange="updSc(${sc.id},'exped',this.value)"></div>
+      <div class="fi"><label>Commission FastLivr sur expédition (%)</label><input type="number" value="${sc.comm}" step="0.5" min="0" max="30" onchange="updSc(${sc.id},'comm',this.value)"></div>
+    </div>
+    <div class="infob">
+      <div><div class="iv">${fmt(c.tc)} FCFA</div><div class="il">Total payé par client</div></div>
+      <div><div class="iv">${fmt(c.cap)} FCFA</div><div class="il">CA FastLivr/colis</div></div>
+      <div><div class="iv" style="color:${c.mv>=0?'#059669':'#DC2626'}">${fmts(c.mv)} FCFA</div><div class="il">Marge brute/colis</div></div>
+    </div>
+    <div class="fg2">
+      <div>
+        <div class="stit" style="margin-top:0">Coûts variables / colis</div>
+        <table class="ctbl"><thead><tr><th>Poste</th><th style="text-align:right">FCFA</th><th></th></tr></thead><tbody>${vr}</tbody></table>
+        <div style="display:flex;justify-content:space-between;margin-top:6px"><button class="ba" onclick="addVC(${sc.id})">+ Ajouter</button><span style="font-size:12px;color:var(--mu)">Total : <b>${fmt(c.tv)} FCFA</b></span></div>
+      </div>
+      <div>
+        <div class="stit" style="margin-top:0">Charges fixes / mois</div>
+        <table class="ctbl"><thead><tr><th>Poste</th><th style="text-align:right">FCFA</th><th></th></tr></thead><tbody>${fr}</tbody></table>
+        <div style="display:flex;justify-content:space-between;margin-top:6px"><button class="ba" onclick="addFC(${sc.id})">+ Ajouter</button><span style="font-size:12px;color:var(--mu)">Total : <b>${fmt(c.fm)} FCFA/mois</b></span></div>
+        <div style="margin-top:10px;padding:8px 10px;background:var(--c2);border-radius:8px;font-size:12px">
+          <div style="color:var(--mu);margin-bottom:2px">Seuil de rentabilité</div>
+          <div style="font-size:18px;font-weight:bold;color:${isFinite(c.se)?'var(--dk)':'#DC2626'}">${isFinite(c.se)?fmt(c.se)+' colis/mois':'Marge négative'}</div>
+        </div>
+      </div>
+    </div>
+  </div></div>`;
+}
+
+function rPm(){
+  let su='',sk='';try{su=localStorage.getItem('fl_tr_url')||'';sk=localStorage.getItem('fl_tr_key')||'';}catch(e){}
+  const scl=S.scenarios.map((sc,i)=>`<div class="srow ${i===S.asc?'active':''}" onclick="setAsc(${i});render()"><div style="width:10px;height:10px;border-radius:3px;background:${SCOL[i%SCOL.length]};flex-shrink:0"></div><div style="flex:1;font-size:13px;font-weight:${i===S.asc?'bold':'normal'}">${sc.name}</div>${i===S.asc?'<span class="tag tinf">Actif</span>':'<span style="font-size:11px;color:var(--mu)">Cliquer pour sélectionner</span>'}</div>`).join('');
+  return`<div class="stit" style="margin-top:0">Objectifs mensuels (colis / mois)</div>
+  <div class="pgrid">
+    <div class="pcard"><div class="plbl">Année 1 · mois 1–12</div><input class="pinp" type="number" value="${S.obj.y1}" onchange="setObj('y1',this.value)"><div class="psub">Fév 2026 — Jan 2027</div></div>
+    <div class="pcard"><div class="plbl">Année 2 · mois 13–24</div><input class="pinp" type="number" value="${S.obj.y2}" onchange="setObj('y2',this.value)"><div class="psub">Fév 2027 — Jan 2028</div></div>
+    <div class="pcard"><div class="plbl">Année 3 · mois 25–36</div><input class="pinp" type="number" value="${S.obj.y3}" onchange="setObj('y3',this.value)"><div class="psub">Fév 2028 — Jan 2029</div></div>
+  </div>
+  <div class="stit">Scénario actif pour les vues annuelles</div>
+  ${scl}
+  <div class="stit" style="margin-top:16px">Connexion Supabase (synchronisation multi-appareils)</div>
+  <div class="panel"><div class="pnh"><h3>Configuration Supabase</h3><span id="sb-st-tag">${_sbOn?'<span class="tag tok">Connecté</span>':'<span class="tag twn">Non configuré</span>'}</span></div>
+  <div class="pnb">
+    <div style="font-size:12px;color:var(--mu);line-height:1.7;margin-bottom:10px">Vous pouvez utiliser votre projet Supabase FastLivr existant — les données sont dans une table séparée <code>fl_tracker</code>. Exécutez ce SQL une seule fois dans <b>SQL Editor</b> :</div>
+    <div class="sqlbox">CREATE TABLE IF NOT EXISTS fl_tracker (
+  id TEXT PRIMARY KEY DEFAULT 'main',
+  data JSONB NOT NULL DEFAULT '{}',
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+ALTER TABLE fl_tracker ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "allow_all" ON fl_tracker;
+CREATE POLICY "allow_all" ON fl_tracker
+  FOR ALL USING (true) WITH CHECK (true);</div>
+    <input id="sb-url-f" type="text" class="sbfield" placeholder="https://xxxxxx.supabase.co" value="${su}">
+    <input id="sb-key-f" type="password" class="sbfield" placeholder="eyJhbGci... (clé anon public)" value="${sk}" style="margin-bottom:12px">
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn pr" onclick="connectSb()">🔌 Se connecter</button>
+      <button class="btn" onclick="sbSync()">🔄 Synchroniser maintenant</button>
+      <button class="btn er" onclick="disconnectSb()">Déconnecter</button>
+    </div>
+  </div></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+    <button class="btn ok" onclick="exportXL()">📊 Exporter Excel (récap + détail)</button>
+    <button class="btn er" onclick="if(confirm('Effacer toutes les données ?')){S=ds();save();render();}">Réinitialiser tout</button>
+  </div>`;
+}
+
+function connectSb(){
+  const url=(document.getElementById('sb-url-f').value||'').trim(),key=(document.getElementById('sb-key-f').value||'').trim();
+  if(!url||!key){toast('Remplissez les deux champs');return;}
+  if(!_sbR){toast('Librairie Supabase en cours de chargement, réessayez dans 2s');return;}
+  updSbUI('Connexion en cours...','');doConnect(url,key);
+}
+
+// CHARTS
+function mkCharts(){
+  if(['y1','y2','y3'].includes(S.tab)){
+    const el=document.getElementById('chyr');if(!el)return;
+    const[s,e]=YR[S.tab],labs=[],objs=[],reals=[],clrs=[];
+    for(let i=s;i<=e;i++){labs.push(mlab(i));objs.push(S.obj[S.tab]);const r=S.realData[i]||0;reals.push(r||null);clrs.push(r>=S.obj[S.tab]?'#059669':'#DC2626');}
+    AC.yr=new Chart(el,{type:'bar',data:{labels:labs,datasets:[{label:'Objectif',data:objs,backgroundColor:'rgba(124,58,237,.15)',borderRadius:3},{label:'Réel',data:reals,backgroundColor:clrs,borderRadius:3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.dataset.label+': '+fmt(ctx.raw)}}},scales:{y:{ticks:{callback:v=>fmt(v)},grid:{color:'rgba(0,0,0,.05)'}},x:{ticks:{autoSkip:false,maxRotation:45},grid:{display:false}}}}});
+  }
+  if(S.tab==='sc'){
+    const el=document.getElementById('chsc');if(!el)return;
+    const ds=S.scenarios.map((sc,i)=>({label:sc.name,borderRadius:3,backgroundColor:SCOL[i%SCOL.length]+'99',borderColor:SCOL[i%SCOL.length],borderWidth:1,data:['y1','y2','y3'].map(yk=>cyr(sc,yk,false).res)}));
+    AC.sc=new Chart(el,{type:'bar',data:{labels:['Année 1','Année 2','Année 3'],datasets:ds},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>(ctx.raw>=0?'+':'')+fmt(ctx.raw)+' FCFA'}}},scales:{y:{ticks:{callback:v=>(v>=0?'+':'')+fmt(v)},grid:{color:'rgba(0,0,0,.05)'}},x:{grid:{display:false}}}}});
+  }
+}
+
+// ACTIONS
+const setReal=(i,v)=>{S.realData[i]=parseInt(v)||0;save();render();};
+const setObj=(k,v)=>{S.obj[k]=parseInt(v)||300;save();};
+const setAsc=(i)=>{S.asc=i;save();};
+const addSc=()=>{const b=JSON.parse(JSON.stringify(S.scenarios[0]));b.id=nid();b.name='Scénario '+S.scenarios.length;b.vc=b.vc.map(x=>({...x,id:nid()}));b.fc=b.fc.map(x=>({...x,id:nid()}));S.scenarios.push(b);save();render();};
+const delSc=(id)=>{if(!confirm('Supprimer ce scénario ?'))return;S.scenarios=S.scenarios.filter(s=>s.id!==id);if(S.asc>=S.scenarios.length)S.asc=0;save();render();};
+const updScNm=(id,v)=>{const s=S.scenarios.find(s=>s.id===id);if(s){s.name=v;save();}};
+const updSc=(id,k,v)=>{const s=S.scenarios.find(s=>s.id===id);if(s){s[k]=parseFloat(v)||0;save();render();}};
+const updVC=(sid,cid,k,v)=>{const s=S.scenarios.find(s=>s.id===sid);if(!s)return;const c=s.vc.find(c=>c.id===cid);if(c){c[k]=k==='v'?(parseFloat(v)||0):v;save();if(k==='v')render();}};
+const updFC=(sid,cid,k,v)=>{const s=S.scenarios.find(s=>s.id===sid);if(!s)return;const c=s.fc.find(c=>c.id===cid);if(c){c[k]=k==='v'?(parseFloat(v)||0):v;save();if(k==='v')render();}};
+const addVC=(sid)=>{const s=S.scenarios.find(s=>s.id===sid);if(s){s.vc.push({id:nid(),n:'Nouveau coût variable',v:0});save();render();}};
+const addFC=(sid)=>{const s=S.scenarios.find(s=>s.id===sid);if(s){s.fc.push({id:nid(),n:'Nouvelle charge fixe',v:0});save();render();}};
+const delVC=(sid,cid)=>{const s=S.scenarios.find(s=>s.id===sid);if(s){s.vc=s.vc.filter(c=>c.id!==cid);save();render();}};
+const delFC=(sid,cid)=>{const s=S.scenarios.find(s=>s.id===sid);if(s){s.fc=s.fc.filter(c=>c.id!==cid);save();render();}};
+
+render();
+</script>
+</body>
+</html>
